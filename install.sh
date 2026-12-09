@@ -33,7 +33,8 @@ fi
 
 # the skill, for every agent that reads SKILL.md folders
 mkdir -p "$HOME/.claude/skills"
-for skills in "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.hermes/skills" "$HOME/.agents/skills"; do
+[ -d "$HOME/.gemini/config" ] && mkdir -p "$HOME/.gemini/config/skills"  # Antigravity CLI (agy)
+for skills in "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.hermes/skills" "$HOME/.agents/skills" "$HOME/.gemini/config/skills"; do
   [ -d "$skills" ] || continue
   ln -sfn "$here/skill" "$skills/zaag"
   echo "zaag: skill at $skills/zaag"

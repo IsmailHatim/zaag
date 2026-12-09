@@ -30,7 +30,9 @@ CONFIG = Path(os.environ.get("ZAAG_CONFIG") or HOME / ".config/zaag/config.json"
 BLOCKED_GRACE = 2.0  # a blocked agent's screen is only second-guessed after this long
 WORKING_GRACE = 4.0  # same for a working one
 OPTION = re.compile(r"^\s*(?:[❯›>]\s*)?(\d)[.)]\s+(.+?)\s*$")
-AGENT_COMMANDS = {"claude": ["claude"], "codex": ["codex"], "hermes": ["hermes"]}
+AGENT_COMMANDS = {"claude": ["claude"], "codex": ["codex"], "hermes": ["hermes"], "agy": ["agy"]}
+FIRST_PROMPT_FLAG = {"agy": "-i"}  # the others take their first prompt as a plain argument
+REPORTED_AS = {"antigravity": "agy"}  # the name a program gives zellij, when it is not its command
 KEYS = {
     "esc": "Esc", "escape": "Esc", "enter": "Enter", "return": "Enter", "tab": "Tab",
     "shift-tab": "Shift Tab", "backspace": "Backspace", "space": "Space",
@@ -277,9 +279,10 @@ def reported(p):
     if status == "done" and str((p.get("attention") or {}).get("status") or "").lower() not in ("done", "failed"):
         status = "idle"  # finished and looked at, in zellij's inbox or here: zellij no longer flags it
     at = last.get("updated_ms") or 0
+    app = re.sub(r"[-_ ](code|cli)$", "", str(last.get("app") or "").lower())
     told = {
         "reported": True,
-        "agent": re.sub(r"[-_ ](code|cli)$", "", str(last.get("app") or "").lower()) or None,
+        "agent": REPORTED_AS.get(app, app) or None,
         "status": status,
         "updated": at / 1000,
         "done_seq": at if state in ("done", "error") else 0,
@@ -895,6 +898,7 @@ def cmd_new(args):
         command = list(AGENT_COMMANDS[args.agent])
         command += [a for a in args.agent_args if a != "--"]
         if args.prompt and args.agent != "hermes":
+            command += [FIRST_PROMPT_FLAG[args.agent]] if args.agent in FIRST_PROMPT_FLAG else []
             command.append(args.prompt)
     typed = args.prompt if args.agent == "hermes" and not args.cmd else None  # hermes takes no first prompt as an argument
     name = args.name or os.path.basename(cwd)
@@ -1357,7 +1361,7 @@ def parser():
     s.add_argument("--session", help="the project; created if missing (default: the current session)")
     s.add_argument("--cwd", help="its folder (default: here)")
     s.add_argument("--name", help="what the tab and the agent are called")
-    s.add_argument("--agent", choices=["claude", "codex", "hermes", "shell"], default="claude")
+    s.add_argument("--agent", choices=["claude", "codex", "hermes", "agy", "shell"], default="claude")
     s.add_argument("--cmd", help="another command line to run instead")
     s.add_argument("--prompt", help="its first prompt")
     s.add_argument("--split", choices=["right", "down"], help="a pane beside the current one instead of a tab")

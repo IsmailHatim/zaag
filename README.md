@@ -13,7 +13,7 @@
 ![The zaag sidebar and agents list in zellij](assets/demo.gif)
 
 Coding agents in [zellij](https://zellij.dev): one zellij session per project, one pane per agent
-(Claude Code, Codex, Hermes). zaag adds what zellij lacks for that:
+(Claude Code, Codex, Hermes, Antigravity). zaag adds what zellij lacks for that:
 
 - **`zaag`**, a command that lists the agents with their status, reads their screen, prompts them,
   sends keys and starts new ones, on this machine or on another over SSH (`bin/zaag`, Python,
@@ -72,7 +72,7 @@ zaag attach myproject     # opens the project (created with the sidebar if new);
 ```bash
 zaag attach [P]                                # open a project in this terminal
 zaag list [--all] [--session P] [--machines]   # agents (with --all, plain terminals too)
-zaag new [--session P] [--cwd D] [--name N] [--agent claude|codex|hermes|shell] [--prompt T] [--split right|down] [--focus] [-- agent options]
+zaag new [--session P] [--cwd D] [--name N] [--agent claude|codex|hermes|agy|shell] [--prompt T] [--split right|down] [--focus] [-- agent options]
 zaag get <id>                  # one agent: status, name, folder
 zaag prompt <id> "text" [--wait] [--timeout S]
 zaag read <id> [--lines N] [--full]
@@ -93,7 +93,11 @@ session in the background, with the sidebar, when it does not exist yet.
 ## Other agents
 
 Claude Code, Codex and Hermes are set up by the installer (hooks, and the skill in each one's
-skills folder, plus `~/.agents/skills` when it exists). Any other terminal agent works too:
+skills folder, plus `~/.agents/skills` when it exists). The Antigravity CLI (`agy`) gets the skill
+(`~/.gemini/config/skills`) and `zaag new --agent agy`; it has no zaag hooks, because on zellij
+0.46 it reports its own status, its "trust this folder" question included (tested with agy 1.5.27).
+On zellij 0.45 it is listed, read and prompted, but only its dialogs show as a status. Any other
+terminal agent works too:
 
 ```bash
 zaag new --name helper --cmd "myagent --flag"      # listed, read, prompted like the others

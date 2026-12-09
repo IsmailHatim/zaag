@@ -153,6 +153,9 @@ class Reported(unittest.TestCase):
         row = self.rows(self.pane("Blocked", msg="Deploy?"), st={"agent": "sh", "name": "deploy", "status": "idle"})[0]
         self.assertEqual((row["name"], row["agent"], row["status"], row["message"]), ("deploy", "claude", "blocked", "Deploy?"))
 
+    def test_antigravity_is_listed_under_its_command(self):
+        self.assertEqual(zaag.reported(self.pane("Working", app="antigravity"))["agent"], "agy")
+
     def test_it_is_never_written_down(self):
         zaag.save("proj", 77, zaag.reported(self.pane("Done")))
         self.assertIsNone(zaag.load("proj", 77))

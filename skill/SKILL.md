@@ -5,7 +5,7 @@ description: Start, list, read and prompt the other coding agents running in zel
 
 # zaag: the other agents, in zellij
 
-Each project is a zellij session; each agent (Claude Code, Codex, Hermes) runs in its own pane, usually
+Each project is a zellij session; each agent (Claude Code, Codex, Hermes, Antigravity) runs in its own pane, usually
 its own tab. `zaag` is how you see and drive them. Every command prints `{"result": ...}` or
 `{"error": {"code", "message"}}`; only `read` prints plain text.
 
@@ -30,7 +30,7 @@ and later).
 ```bash
 zaag new --name Reviewer --prompt "Review the diff on this branch and list the bugs."
 zaag new --session api --cwd ~/code/api --name Builder           # another project; created if missing
-zaag new --split right --name Tests --agent codex                 # a pane beside yours instead of a tab (also: hermes)
+zaag new --split right --name Tests --agent codex                 # a pane beside yours instead of a tab (also: hermes, agy)
 zaag new --agent shell --name logs                                # a plain terminal
 zaag new --name Builder -- --permission-mode auto                 # after --: options for the agent itself
 ```
