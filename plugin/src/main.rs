@@ -122,6 +122,8 @@ struct State {
     selected: usize,
     renaming: Option<(Target, String)>,
     prompting: Option<(String, Agent, String)>,
+    collapsed: bool,
+    adopted: bool,
     silent: bool,
     note: Option<String>,
     seen_sent: Option<String>,
@@ -173,7 +175,33 @@ fn tail(s: &str, max: usize) -> String {
     }
 }
 
+/// zellij 0.46 and later let a pane give its space back; an older one is left alone.
+fn can_collapse() -> bool {
+    let version = get_zellij_version();
+    let mut parts = version.split('.').map(|n| n.parse::<u32>().unwrap_or(0));
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) >= (0, 46)
+}
+
 impl State {
+    /// Where "the sidebar is hidden in this session" is kept: the plugin's own folder.
+    fn hidden_flag(&self) -> Option<String> {
+        let name: String = self.session.as_ref()?.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '.' }).collect();
+        Some(format!("/cache/hidden-{name}"))
+    }
+
+    /// A sidebar that starts in a session where the others are hidden starts hidden too.
+    fn adopt(&mut self) {
+        if self.adopted || self.mode != Mode::Sidebar || !self.granted {
+            return;
+        }
+        let Some(flag) = self.hidden_flag() else { return };
+        self.adopted = true;
+        if std::path::Path::new(&flag).exists() && can_collapse() {
+            self.collapsed = true;
+            set_self_collapsed(true);
+        }
+    }
+
     fn dot(&self, status: &str) -> Seg {
         match status {
             "blocked" => seg("●", RED),
@@ -651,6 +679,31 @@ impl ZellijPlugin for State {
         set_timeout(1.0);
     }
 
+    /// Ctrl-o b (a keybinding that sends the message "zaag-sidebar"): the sidebar gives its
+    /// columns back to the panes, and takes them again. Every tab's sidebar hears it.
+    fn pipe(&mut self, message: PipeMessage) -> bool {
+        if self.mode != Mode::Sidebar || message.name != "zaag-sidebar" {
+            return false;
+        }
+        let hide = match message.payload.as_deref().map(str::trim) {
+            Some("hide") => true,
+            Some("show") => false,
+            _ => !self.collapsed,
+        };
+        // zellij 0.46 and later; an older one has no such thing and is left alone
+        if !can_collapse() {
+            self.note = Some("hiding the sidebar needs zellij 0.46".into());
+            return true;
+        }
+        self.collapsed = hide;
+        set_self_collapsed(hide);
+        // written down for the sidebars of the tabs opened later (every tab has its own)
+        if let Some(flag) = self.hidden_flag() {
+            let _ = if hide { std::fs::write(&flag, "") } else { std::fs::remove_file(&flag) };
+        }
+        true
+    }
+
     fn update(&mut self, event: Event) -> bool {
         match event {
             Event::PermissionRequestResult(status) => {
@@ -663,12 +716,14 @@ impl ZellijPlugin for State {
                     }
                     self.poll();
                     self.arm();
+                    self.adopt();
                 }
                 true
             }
             Event::ModeUpdate(info) => {
                 let changed = self.session != info.session_name;
                 self.session = info.session_name;
+                self.adopt();
                 changed
             }
             Event::TabUpdate(tabs) => {

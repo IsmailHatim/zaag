@@ -27,7 +27,9 @@ zellij itself is untouched: no fork, no patch.
 
 ## Install
 
-Needs zellij 0.45 or later (tested on 0.45.1 and 0.46.0) and python3.
+Needs zellij 0.45 or later (tested on 0.45.1 and 0.46.1) and python3. Not 0.46.0: its tab and
+status bars run out of memory when a program asks zellij questions as often as the sidebar does
+(zellij issue 5953, fixed in 0.46.1).
 
 ```bash
 git clone https://github.com/IsmailHatim/zaag.git && cd zaag
@@ -40,7 +42,7 @@ It links `~/.local/bin/zaag` to this folder (keep the folder), adds the hooks to
 `~/.claude/settings.json` (and `~/.codex/hooks.json`, `~/.hermes/config.yaml` when Codex or Hermes
 is installed; each asks once whether you trust the new hooks), links the skill
 into each agent's skills folder, copies the plugin to `~/.local/share/zaag`, writes the `zaag` layout and
-binds **Ctrl-o g** to the agents list in `~/.config/zellij/config.kdl`. Files it changes are
+binds **Ctrl-o g** (the agents list) and **Ctrl-o b** (hide the sidebar) in `~/.config/zellij/config.kdl`. Files it changes are
 copied first as `*.before-zaag`. Run it again after `git pull`; a session that is already open
 keeps the plugin it loaded until you run `zaag reload` in it.
 
@@ -58,6 +60,8 @@ zaag attach myproject     # opens the project (created with the sidebar if new);
   Ctrl-e (or Alt-Enter) to type a prompt for the agent under the cursor and send it without
   leaving where you are, Ctrl-r to rename the agent or the project under the cursor, Ctrl-u / Ctrl-d to move its project
   up or down in the list (also `zaag move <project> up|down|top|bottom`), Esc to close.
+- **Ctrl-o b** hides the sidebar in every tab of the session and gives its columns back to the
+  panes; again brings it back (zellij 0.46 and later).
 - `zaag attach` without a name uses the current folder's name. It is `zellij attach --create`
   with the `zaag` layout: `zellij -s myproject --layout zaag` does the same for a new session.
 - A plain `zellij` stays plain; a session opened without the layout gets the sidebar with

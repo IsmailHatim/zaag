@@ -82,9 +82,9 @@ esac
 mkdir -p "$cache"
 grep -qs "\"$wasm\"" "$cache/permissions.kdl" || printf '"%s" {\n    ReadApplicationState\n    ChangeApplicationState\n    RunCommands\n}\n' "$wasm" >> "$cache/permissions.kdl"
 
-# the key for the searchable list: Ctrl-o g (session mode)
+# the keys, in session mode: Ctrl-o g for the searchable list, Ctrl-o b to hide and show the sidebar
 config="$config_dir/config.kdl"
-bind="        bind \"g\" {
+list_bind="        bind \"g\" {
             LaunchOrFocusPlugin \"file:$wasm\" {
                 floating true
                 move_to_focused_tab true
@@ -93,14 +93,22 @@ bind="        bind \"g\" {
             }
             SwitchToMode \"normal\"
         }"
-if [ ! -f "$config" ]; then
-  printf 'keybinds {\n    session {\n%s\n    }\n}\n' "$bind" > "$config"
-  echo "zaag: Ctrl-o g opens the agents list (new $config)"
-elif grep -q "zaag-sidebar.wasm" "$config"; then
-  echo "zaag: Ctrl-o g already set in $config"
-elif grep -q '^    session {$' "$config"; then
-  cp "$config" "$config.before-zaag"
-  BIND="$bind" python3 - "$config" <<'PY'
+hide_bind="        bind \"b\" {
+            MessagePlugin {
+                name \"zaag-sidebar\"
+                payload \"toggle\"
+            }
+            SwitchToMode \"normal\"
+        }"
+add_bind() {  # $1: what tells it is already there, $2: the binding, $3: what it does
+  if [ ! -f "$config" ]; then
+    printf 'keybinds {\n    session {\n%s\n    }\n}\n' "$2" > "$config"
+    echo "zaag: $3 (new $config)"
+  elif grep -q "$1" "$config"; then
+    echo "zaag: $3: already set in $config"
+  elif grep -q '^    session {$' "$config"; then
+    [ -f "$config.before-zaag" ] || cp "$config" "$config.before-zaag"
+    BIND="$2" python3 - "$config" <<'PY'
 import os, sys
 path = sys.argv[1]
 text = open(path).read()
@@ -108,11 +116,14 @@ marker = "    session {\n"
 at = text.index(marker) + len(marker)
 open(path, "w").write(text[:at] + os.environ["BIND"] + "\n" + text[at:])
 PY
-  echo "zaag: Ctrl-o g opens the agents list (added to $config, previous file kept as config.kdl.before-zaag)"
-else
-  echo "zaag: add this to the session mode of your keybinds in $config for the agents list:"
-  echo "$bind"
-fi
+    echo "zaag: $3 (added to $config, the file as it was before zaag is config.kdl.before-zaag)"
+  else
+    echo "zaag: add this to the session mode of your keybinds in $config ($3):"
+    echo "$2"
+  fi
+}
+add_bind 'mode "picker"' "$list_bind" "Ctrl-o g opens the agents list"
+add_bind 'name "zaag-sidebar"' "$hide_bind" "Ctrl-o b hides and shows the sidebar (zellij 0.46 and later)"
 
 echo
 echo "Open a project with:  zaag attach <project>"
