@@ -59,6 +59,19 @@ def zellij_bin():
     raise ZaagError("zellij-missing", "zellij not installed")
 
 
+USUAL_PLACES = [str(HOME / ".local/bin"), str(HOME / ".cargo/bin"), "/opt/homebrew/bin", "/usr/local/bin"]
+
+
+def resolved(command):
+    """zellij starts a pane's command with the PATH its session was created with, and a session
+    made over ssh (no login shell) has a short one: "Command not found: claude". The command is
+    looked up here, also where agents are usually installed, and handed over with its full path."""
+    if not command or os.sep in command[0]:
+        return command
+    found = shutil.which(command[0]) or shutil.which(command[0], path=os.pathsep.join(USUAL_PLACES))
+    return [found, *command[1:]] if found else command
+
+
 def run(argv, timeout=8, cwd=None, env=None):
     try:
         return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env)
@@ -903,6 +916,7 @@ def cmd_new(args):
     typed = args.prompt if args.agent == "hermes" and not args.cmd else None  # hermes takes no first prompt as an argument
     name = args.name or os.path.basename(cwd)
 
+    command = resolved(command)
     tail = ["--", *command] if command else []
     if session not in live_sessions():
         # A new session starts with one shell pane: the agent takes its place.
@@ -910,6 +924,8 @@ def cmd_new(args):
         # zaag (its child-session markers, its own pane) may leak into the agents started there.
         clean = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE_CODE_|CLAUDECODE$|CLAUDE_PROJECT_DIR$|ZELLIJ$|ZELLIJ_SESSION_NAME$|ZELLIJ_PANE_ID$|HERDR_", k)}
         clean.setdefault("TERM", "xterm-256color")  # started over ssh without a terminal: the panes need one
+        path = clean.get("PATH", "").split(os.pathsep)  # ...and what the agents call (git, node, zaag) must be found
+        clean["PATH"] = os.pathsep.join(path + [d for d in USUAL_PLACES if d not in path and os.path.isdir(d)])
         create = [zellij_bin(), "attach", "--create-background", session]
         if (HOME / ".config/zellij/layouts/zaag.kdl").exists():
             create += ["options", "--default-layout", "zaag"]  # an agents session: with the sidebar
@@ -938,6 +954,9 @@ def cmd_new(args):
                 pane = appeared(session, lambda p: p["id"] != first["id"])  # zellij does not say which pane it made in place
                 if pane is not None:
                     break
+                dead = [p for p in panes(session) if p.get("exited") and p["id"] != first["id"]]
+                if dead:  # it was started and ended at once: asking again would only hide why
+                    raise ZaagError("agent-failed", f"{os.path.basename(command[0])} did not start in {session} (exit status {dead[0].get('exit_status')}): {screen(session, dead[0]['id']).strip()[:200]}")
             if pane is None:
                 raise problem or ZaagError("zellij-error", "the agent's pane did not appear")
         else:

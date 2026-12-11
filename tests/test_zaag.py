@@ -173,6 +173,17 @@ class Zellij(unittest.TestCase):
                 zaag.panes("proj")
         self.assertEqual(e.exception.code, "zellij-error")
 
+    def test_an_agents_command_is_found_where_agents_are_installed(self):
+        there = tempfile.mkdtemp()
+        agent = Path(there) / "myagent"
+        agent.write_text("#!/bin/sh\n")
+        agent.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}), mock.patch.object(zaag, "USUAL_PLACES", [there]):
+            self.assertEqual(zaag.resolved(["myagent", "--flag"]), [str(agent), "--flag"])
+            self.assertEqual(zaag.resolved(["nowhere-to-be-found"]), ["nowhere-to-be-found"])
+            self.assertEqual(zaag.resolved(["./local", "x"]), ["./local", "x"])
+            self.assertEqual(zaag.resolved([]), [])
+
     def test_a_remote_project_opens_in_a_tab_through_the_other_machines_zaag(self):
         calls = []
         args = zaag.parser().parse_args(["-m", "devbox", "attach", "api", "--pane", "4", "--in", "webapp"])
